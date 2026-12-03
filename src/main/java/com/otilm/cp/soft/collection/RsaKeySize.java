@@ -51,10 +51,11 @@ public enum RsaKeySize {
     }
 
     public static List<BaseAttributeContentV2<?>> asIntegerAttributeContentList() {
-        return List
-                .of(values())
-                .stream()
-                .<BaseAttributeContentV2<?>>map(size -> new IntegerAttributeContentV2(size.name(), size.getSize()))
-                .toList();
+        return List.of(values()).stream().<BaseAttributeContentV2<?>>map(RsaKeySize::toAttributeContent).toList();
+    }
+
+    /** The form option for this constant. A reported value repeats it. */
+    public IntegerAttributeContentV2 toAttributeContent() {
+        return new IntegerAttributeContentV2(name(), getSize());
     }
 }

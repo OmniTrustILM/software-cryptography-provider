@@ -22,6 +22,11 @@ public enum SLHDSASignatureMode {
     }
 
     public static List<BaseAttributeContentV2<?>> asStringAttributeContentList() {
-        return Stream.of(values()).<BaseAttributeContentV2<?>>map(d -> new StringAttributeContentV2(d.name())).toList();
+        return Stream.of(values()).<BaseAttributeContentV2<?>>map(SLHDSASignatureMode::toAttributeContent).toList();
+    }
+
+    /** The form option for this constant. A reported value repeats it. */
+    public StringAttributeContentV2 toAttributeContent() {
+        return new StringAttributeContentV2(name());
     }
 }

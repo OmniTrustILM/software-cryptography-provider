@@ -15,6 +15,8 @@ import java.security.interfaces.ECPrivateKey;
 import java.security.spec.ECParameterSpec;
 import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
@@ -37,6 +39,11 @@ import org.bouncycastle.jce.spec.ECNamedCurveSpec;
  * </p>
  */
 public final class PrivateKeyDescriptor {
+
+    public static final String CURVE_NAME = "curve.name";
+    public static final String MLDSA_LEVEL = "level";
+    public static final String SECURITY_CATEGORY = "securityCategory";
+    public static final String SLHDSA_TRADEOFF = "tradeoff";
 
     /** What a row says instead of the key, which is where the key is rather than what it is. */
     private static final String LOCATION = "managed by external token";
@@ -61,27 +68,64 @@ public final class PrivateKeyDescriptor {
             case RSA -> stated.put("location", LOCATION);
             case ECDSA -> {
                 EcdsaCurveName curve = curveOf(keyPair);
-                stated.put("curve.name", curve.name());
+                stated.put(CURVE_NAME, curve.name());
                 stated.put("curve.description", curve.getDescription());
             }
             case FALCON -> stated.put("degree", Integer.toString(degreeOf(parameterSet).getDegree()));
             case MLDSA -> {
-                stated.put("level", Integer.toString(mlDsaCategoryOf(parameterSet).getNistSecurityCategory()));
+                stated.put(MLDSA_LEVEL, Integer.toString(mlDsaCategoryOf(parameterSet).getNistSecurityCategory()));
                 stated.put("prehash", String.valueOf(signsADigest(parameterSet)));
             }
             case SLHDSA -> {
-                stated.put("securityCategory", slhDsaCategoryOf(parameterSet).getNistSecurityCategory());
+                stated.put(SECURITY_CATEGORY, slhDsaCategoryOf(parameterSet).getNistSecurityCategory());
                 stated.put("hash", slhDsaHashOf(parameterSet).getHashName());
-                stated.put("tradeoff", slhDsaModeOf(parameterSet).name());
+                stated.put(SLHDSA_TRADEOFF, slhDsaModeOf(parameterSet).name());
                 stated.put("prehash", String.valueOf(signsADigest(parameterSet)));
             }
             case MLKEM ->
-                stated.put("securityCategory", String.valueOf(mlKemCategoryOf(parameterSet).getNistSecurityCategory()));
+                stated.put(SECURITY_CATEGORY, String.valueOf(mlKemCategoryOf(parameterSet).getNistSecurityCategory()));
             default -> throw unsupported("the algorithm " + algorithm.getCode());
         }
         CustomKeyValue described = new CustomKeyValue();
         described.setValues(stated);
         return described;
+    }
+
+    /** The curve a row states, empty when it names none this provider offers. */
+    public static Optional<EcdsaCurveName> statedCurve(Map<String, String> stated) {
+        return named(EcdsaCurveName.class, stated.get(CURVE_NAME));
+    }
+
+    /** The ML-DSA category a row states, empty when it names none this provider offers. */
+    public static Optional<MLDSASecurityCategory> statedMlDsaCategory(Map<String, String> stated) {
+        return integer(stated.get(MLDSA_LEVEL)).map(MLDSASecurityCategory::resolve);
+    }
+
+    /** The SLH-DSA category a row states, empty when it names none this provider offers. */
+    public static Optional<SLHDSASecurityCategory> statedSlhDsaCategory(Map<String, String> stated) {
+        return Optional.ofNullable(SLHDSASecurityCategory.resolve(stated.get(SECURITY_CATEGORY)));
+    }
+
+    /** The SLH-DSA signature mode a row states, empty when it names none this provider offers. */
+    public static Optional<SLHDSASignatureMode> statedSlhDsaMode(Map<String, String> stated) {
+        return named(SLHDSASignatureMode.class, stated.get(SLHDSA_TRADEOFF));
+    }
+
+    /** The ML-KEM category a row states, empty when it names none this provider offers. */
+    public static Optional<MLKEMSecurityCategory> statedMlKemCategory(Map<String, String> stated) {
+        return integer(stated.get(SECURITY_CATEGORY)).map(MLKEMSecurityCategory::resolve);
+    }
+
+    private static <E extends Enum<E>> Optional<E> named(Class<E> type, String name) {
+        return Stream.of(type.getEnumConstants()).filter(constant -> constant.name().equals(name)).findFirst();
+    }
+
+    private static Optional<Integer> integer(String value) {
+        try {
+            return Optional.ofNullable(value).map(Integer::valueOf);
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
     }
 
     /** Whether the key signs a digest of a message rather than the message, which its parameter set names. */

@@ -2,7 +2,10 @@ package com.otilm.cp.soft.api.v2;
 
 import com.otilm.api.model.client.attribute.RequestAttribute;
 import com.otilm.api.model.client.cryptography.key.KeyRequestType;
+import com.otilm.api.model.common.attribute.common.AttributeVersion;
+import com.otilm.api.model.common.attribute.common.BaseAttribute;
 import com.otilm.api.model.common.attribute.common.MetadataAttribute;
+import com.otilm.api.model.common.attribute.common.content.AttributeContentType;
 import com.otilm.api.model.common.attribute.v2.content.BaseAttributeContentV2;
 import com.otilm.api.model.common.attribute.v2.content.StringAttributeContentV2;
 import com.otilm.api.model.common.enums.cryptography.KeyAlgorithm;
@@ -14,6 +17,7 @@ import com.otilm.api.model.connector.cryptography.key.value.SpkiKeyValue;
 import com.otilm.api.model.connector.cryptography.v2.key.CreateKeyRequestV2Dto;
 import com.otilm.api.model.connector.cryptography.v2.key.DestroyKeyRequestV2Dto;
 import com.otilm.api.model.connector.cryptography.v2.key.KeyEntryStatus;
+import com.otilm.api.model.connector.cryptography.v2.key.KeyExportableAttribute;
 import com.otilm.api.model.connector.cryptography.v2.key.KeyHandleV2Dto;
 import com.otilm.api.model.connector.cryptography.v2.key.KeyPairDataResponseV2Dto;
 import com.otilm.api.model.connector.cryptography.v2.key.KeyResolutionV2Dto;
@@ -29,24 +33,32 @@ import com.otilm.api.model.connector.cryptography.v2.key.ResolveKeysResponseV2Dt
 import com.otilm.core.util.AttributeDefinitionUtils;
 import com.otilm.cp.soft.attribute.EcdsaKeyAttributes;
 import com.otilm.cp.soft.attribute.KeyAttributes;
+import com.otilm.cp.soft.attribute.KeySpecV2Attributes;
+import com.otilm.cp.soft.attribute.RsaKeyAttributes;
 import com.otilm.cp.soft.collection.EcdsaCurveName;
 import com.otilm.cp.soft.dao.entity.KeyData;
 import com.otilm.cp.soft.dao.entity.TokenInstance;
 import com.otilm.cp.soft.dao.repository.KeyDataRepository;
 import com.otilm.cp.soft.dao.repository.TokenInstanceRepository;
 import com.otilm.cp.soft.exception.KeyTypeNotListableException;
+import com.otilm.cp.soft.testsupport.KeyImportFixtures;
 import com.otilm.cp.soft.testsupport.KeyRequestFixtures;
 import com.otilm.cp.soft.testsupport.TokenContextFixtures;
 import com.otilm.cp.soft.util.KeyStoreUtil;
+import com.otilm.cp.soft.util.PrivateKeyDescriptor;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedStatic;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -55,6 +67,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -266,13 +279,7 @@ class KeyListingV2ControllerImplTest {
         // given
         String token = TokenContextFixtures.uniqueName("v2-list-unsupported");
         KeyPairDataResponseV2Dto created = create(KeyRequestFixtures.mldsaKeyPair(token, "prehashed"));
-        KeyData privateKey = half(created, KeyType.PRIVATE_KEY);
-        HashMap<String, String> parameters = new HashMap<>(((CustomKeyValue) privateKey.getValue()).getValues());
-        parameters.put("prehash", "true");
-        CustomKeyValue prehashed = new CustomKeyValue();
-        prehashed.setValues(parameters);
-        privateKey.setValue(prehashed);
-        keyDataRepository.saveAndFlush(privateKey);
+        signUnderNoPlatformAlgorithm(created);
 
         // when
         ListKeysResponseV2Dto page = controller.listKeys(listRequest(token, 0, 10));
@@ -374,12 +381,115 @@ class KeyListingV2ControllerImplTest {
                 (ListedKeyPairV2Dto) result.getKey());
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("com.otilm.cp.soft.testsupport.KeyRequestFixtures#everyKeyPairV2Creates")
+    void reportsAGeneratedKeyAsTheValuesItWasCreatedWith(String parameterSet, List<RequestAttribute> parameters) {
+        // given
+        String token = TokenContextFixtures.uniqueName("v2-resolve-form");
+        create(KeyRequestFixtures.keyPair(token, "described", parameters));
+        List<RequestAttribute> requested = new ArrayList<>(parameters);
+        requested.add(TokenContextFixtures.string(KeyAttributes.ATTRIBUTE_DATA_KEY_ALIAS, "described"));
+
+        // when
+        KeyResolutionV2Dto result = resolveTheOnlyKey(token);
+
+        // then
+        assertEquals(dataByName(requested), dataByName(result.getCreateKeyAttributes()));
+        Map<String, UUID> published = publishedCreateFormUuids(algorithmOf(parameters));
+        for (RequestAttribute value : result.getCreateKeyAttributes()) {
+            assertEquals(published.get(value.getName()), value.getUuid(), value.getName());
+            assertEquals(AttributeVersion.V2, value.getVersion(), value.getName());
+        }
+    }
+
+    @Test
+    void reportsTheRealSizeOfAnImportedRsaKeyTheFormDoesNotOffer() {
+        // given
+        String token = TokenContextFixtures.uniqueName("v2-resolve-import");
+        assertNotNull(controller.importKey(KeyImportFixtures.rsaImport(token, 3072)).getBody());
+
+        // when
+        KeyResolutionV2Dto result = resolveTheOnlyKey(token);
+
+        // then
+        Map<String, Object> reported = dataByName(result.getCreateKeyAttributes());
+        assertEquals(Set
+                .of(KeyAttributes.ATTRIBUTE_DATA_KEY_ALIAS, KeyAttributes.ATTRIBUTE_DATA_KEY_ALGORITHM,
+                        RsaKeyAttributes.ATTRIBUTE_DATA_RSA_KEY_SIZE),
+                reported.keySet());
+        assertEquals(KeyAlgorithm.RSA.getCode(), reported.get(KeyAttributes.ATTRIBUTE_DATA_KEY_ALGORITHM));
+        assertEquals(3072, reported.get(RsaKeyAttributes.ATTRIBUTE_DATA_RSA_KEY_SIZE));
+        assertEquals("3072",
+                soleItem(result.getCreateKeyAttributes(), RsaKeyAttributes.ATTRIBUTE_DATA_RSA_KEY_SIZE).getReference());
+    }
+
+    @Test
+    void leavesOutAValueWhoseStoredDescriptorEntryCannotBeRead() {
+        // given
+        String token = TokenContextFixtures.uniqueName("v2-resolve-unreadable-entry");
+        KeyData privateKey = half(create(KeyRequestFixtures.mlkemKeyPair(token, "garbled")), KeyType.PRIVATE_KEY);
+        HashMap<String, String> parameters = new HashMap<>(((CustomKeyValue) privateKey.getValue()).getValues());
+        parameters.put(PrivateKeyDescriptor.SECURITY_CATEGORY, "three");
+        CustomKeyValue garbled = new CustomKeyValue();
+        garbled.setValues(parameters);
+        privateKey.setValue(garbled);
+        keyDataRepository.saveAndFlush(privateKey);
+
+        // when
+        KeyResolutionV2Dto result = resolveTheOnlyKey(token);
+
+        // then
+        assertEquals(KeyEntryStatus.AVAILABLE, result.getStatus());
+        assertEquals(Set.of(KeyAttributes.ATTRIBUTE_DATA_KEY_ALIAS, KeyAttributes.ATTRIBUTE_DATA_KEY_ALGORITHM),
+                dataByName(result.getCreateKeyAttributes()).keySet());
+    }
+
+    @Test
+    void statesTheContentTypeOfEachReportedValue() {
+        // given
+        String token = TokenContextFixtures.uniqueName("v2-resolve-content-type");
+        create(KeyRequestFixtures.rsaKeyPair(token, "typed"));
+
+        // when
+        KeyResolutionV2Dto result = resolveTheOnlyKey(token);
+
+        // then
+        Map<String, AttributeContentType> contentTypes = result
+                .getCreateKeyAttributes()
+                .stream()
+                .collect(Collectors.toMap(RequestAttribute::getName, RequestAttribute::getContentType));
+        assertEquals(
+                Map
+                        .of(KeyAttributes.ATTRIBUTE_DATA_KEY_ALIAS, AttributeContentType.STRING,
+                                KeyAttributes.ATTRIBUTE_DATA_KEY_ALGORITHM, AttributeContentType.STRING,
+                                RsaKeyAttributes.ATTRIBUTE_DATA_RSA_KEY_SIZE, AttributeContentType.INTEGER),
+                contentTypes);
+    }
+
+    @Test
+    void leavesTheExportableFlagOutOfTheReportedValues() {
+        // given
+        String token = TokenContextFixtures.uniqueName("v2-resolve-exportable");
+        CreateKeyRequestV2Dto request = KeyRequestFixtures.rsaKeyPair(token, "exportable");
+        List<RequestAttribute> attributes = new ArrayList<>(request.getCreateKeyAttributes());
+        attributes.add(KeyRequestFixtures.exportableIntent(true));
+        request.setCreateKeyAttributes(attributes);
+        create(request);
+
+        // when
+        KeyResolutionV2Dto result = resolveTheOnlyKey(token);
+
+        // then
+        assertFalse(dataByName(result.getCreateKeyAttributes()).containsKey(KeyExportableAttribute.NAME));
+    }
+
     /** Each handle is answered on its own, so a handle this connector did not issue fails only its own result. */
     @Test
     void resolvesEveryHandleOfABatchUnderItsIdentifier() {
         // given
         String token = TokenContextFixtures.uniqueName("v2-resolve-batch");
         create(KeyRequestFixtures.rsaKeyPair(token, "kept"));
+        signUnderNoPlatformAlgorithm(create(KeyRequestFixtures.mldsaKeyPair(token, "prehashed")));
         ListedKeyEntryV2Dto listed = controller.listKeys(listRequest(token, 0, 10)).getItems().get(0);
         MetadataAttribute objectValued = KeyAttributes.buildAliasMetadata("kept");
         objectValued.setContent(List.of(new BaseAttributeContentV2<>("alias", new HashMap<>(Map.of("alias", "kept")))));
@@ -390,6 +500,7 @@ class KeyListingV2ControllerImplTest {
         ResolveKeysResponseV2Dto resolved = controller
                 .resolveKeys(resolveRequest(token, new KeyHandleV2Dto("available", listed.getKey().handle()),
                         new KeyHandleV2Dto("missing", List.of(KeyAttributes.buildAliasMetadata("absent"))),
+                        new KeyHandleV2Dto("unsupported", List.of(KeyAttributes.buildAliasMetadata("prehashed"))),
                         new KeyHandleV2Dto("objectValued", List.of(objectValued)),
                         new KeyHandleV2Dto("repeated",
                                 List
@@ -400,13 +511,20 @@ class KeyListingV2ControllerImplTest {
         // then
         assertEquals(
                 Map
-                        .of("available", KeyEntryStatus.AVAILABLE, "missing", KeyEntryStatus.NOT_FOUND, "objectValued",
-                                KeyEntryStatus.INVALID_HANDLE, "repeated", KeyEntryStatus.INVALID_HANDLE, "twoValues",
-                                KeyEntryStatus.INVALID_HANDLE),
+                        .of("available", KeyEntryStatus.AVAILABLE, "missing", KeyEntryStatus.NOT_FOUND, "unsupported",
+                                KeyEntryStatus.UNSUPPORTED_TYPE, "objectValued", KeyEntryStatus.INVALID_HANDLE,
+                                "repeated", KeyEntryStatus.INVALID_HANDLE, "twoValues", KeyEntryStatus.INVALID_HANDLE),
                 resolved
                         .getResults()
                         .stream()
                         .collect(Collectors.toMap(KeyResolutionV2Dto::getIdentifier, KeyResolutionV2Dto::getStatus)));
+        assertEquals(Set.of("available"),
+                resolved
+                        .getResults()
+                        .stream()
+                        .filter(result -> result.getCreateKeyAttributes() != null)
+                        .map(KeyResolutionV2Dto::getIdentifier)
+                        .collect(Collectors.toSet()));
     }
 
     @Test
@@ -492,10 +610,54 @@ class KeyListingV2ControllerImplTest {
         assertArrayEquals(expected.getAlgorithmIdentifier(), actual.getAlgorithmIdentifier());
     }
 
+    private KeyResolutionV2Dto resolveTheOnlyKey(String token) {
+        ListedKeyEntryV2Dto listed = controller.listKeys(listRequest(token, 0, 10)).getItems().get(0);
+        return controller
+                .resolveKeys(resolveRequest(token, new KeyHandleV2Dto("0", listed.getKey().handle())))
+                .getResults()
+                .get(0);
+    }
+
+    private static Map<String, Object> dataByName(List<RequestAttribute> values) {
+        return values.stream().collect(Collectors.toMap(RequestAttribute::getName, value -> soleItem(value).getData()));
+    }
+
+    private static BaseAttributeContentV2<?> soleItem(List<RequestAttribute> values, String name) {
+        return soleItem(values.stream().filter(value -> name.equals(value.getName())).findFirst().orElseThrow());
+    }
+
+    private static BaseAttributeContentV2<?> soleItem(RequestAttribute value) {
+        return (BaseAttributeContentV2<?>) value.<List<?>>getContent().get(0);
+    }
+
+    private static KeyAlgorithm algorithmOf(List<RequestAttribute> parameters) {
+        return KeyAlgorithm.findByCode((String) dataByName(parameters).get(KeyAttributes.ATTRIBUTE_DATA_KEY_ALGORITHM));
+    }
+
+    private static Map<String, UUID> publishedCreateFormUuids(KeyAlgorithm algorithm) {
+        List<BaseAttribute> form = new ArrayList<>(KeySpecV2Attributes.forAlgorithm(algorithm));
+        form.add(KeyAttributes.buildDataKeyAlias());
+        form.add(KeyAttributes.buildDataKeyAlgorithmSelect());
+        return form
+                .stream()
+                .collect(Collectors.toMap(BaseAttribute::getName, definition -> UUID.fromString(definition.getUuid())));
+    }
+
     private KeyPairDataResponseV2Dto create(CreateKeyRequestV2Dto request) {
         KeyPairDataResponseV2Dto created = (KeyPairDataResponseV2Dto) controller.createKey(request).getBody();
         assertNotNull(created);
         return created;
+    }
+
+    /** V1 creates prehashed ML-DSA keys, which V2 lists as unsupported. */
+    private void signUnderNoPlatformAlgorithm(KeyPairDataResponseV2Dto created) {
+        KeyData privateKey = half(created, KeyType.PRIVATE_KEY);
+        HashMap<String, String> parameters = new HashMap<>(((CustomKeyValue) privateKey.getValue()).getValues());
+        parameters.put("prehash", "true");
+        CustomKeyValue prehashed = new CustomKeyValue();
+        prehashed.setValues(parameters);
+        privateKey.setValue(prehashed);
+        keyDataRepository.saveAndFlush(privateKey);
     }
 
     private KeyData half(KeyPairDataResponseV2Dto created, KeyType type) {

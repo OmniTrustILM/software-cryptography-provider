@@ -1,7 +1,6 @@
 package com.otilm.cp.soft.attribute;
 
 import com.otilm.api.model.client.attribute.RequestAttribute;
-import com.otilm.api.model.client.attribute.RequestAttributeV2;
 import com.otilm.api.model.common.attribute.common.BaseAttribute;
 import com.otilm.api.model.common.attribute.common.callback.AttributeCallback;
 import com.otilm.api.model.common.attribute.v2.content.BaseAttributeContentV2;
@@ -91,9 +90,6 @@ public final class KeySpecV2Attributes {
     }
 
     private static RequestAttribute stated(String name, BaseAttributeContentV2<?> content) {
-        RequestAttributeV2 attribute = new RequestAttributeV2();
-        attribute.setName(name);
-        attribute.setContent(List.of(content));
-        return attribute;
+        return KeyAttributes.v2Value(null, name, content);
     }
 }

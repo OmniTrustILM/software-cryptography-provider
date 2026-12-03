@@ -3,9 +3,6 @@ package com.otilm.cp.soft.util;
 import com.otilm.api.model.common.enums.cryptography.DigestAlgorithm;
 import com.otilm.api.model.common.enums.cryptography.KeyAlgorithm;
 import com.otilm.api.model.common.enums.cryptography.SignatureAlgorithm;
-import com.otilm.cp.soft.collection.MLDSASecurityCategory;
-import com.otilm.cp.soft.collection.SLHDSASecurityCategory;
-import com.otilm.cp.soft.collection.SLHDSASignatureMode;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
@@ -13,7 +10,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Stream;
 
 /**
  * The platform signature algorithms this connector signs with. V2 names every signature by one of them, so a key whose
@@ -106,12 +102,18 @@ public final class SignatureAlgorithms {
         }
         String code = switch (algorithm) {
             case FALCON -> "FALCON-" + parameters.get("degree");
-            case MLDSA ->
-                "ML-DSA-" + MLDSASecurityCategory.valueOf(Integer.parseInt(parameters.get("level"))).getParameterSet();
+            case MLDSA -> "ML-DSA-" + PrivateKeyDescriptor
+                    .statedMlDsaCategory(parameters)
+                    .orElseThrow(() -> unstated("ML-DSA category"))
+                    .getParameterSet();
             case SLHDSA -> "SLH-DSA-" + parameters.get("hash") + "-"
-                    + slhDsaCategory(parameters.get("securityCategory")).getSecurityParameterLength()
-                    + SLHDSASignatureMode
-                            .valueOf(parameters.get("tradeoff"))
+                    + PrivateKeyDescriptor
+                            .statedSlhDsaCategory(parameters)
+                            .orElseThrow(() -> unstated("SLH-DSA category"))
+                            .getSecurityParameterLength()
+                    + PrivateKeyDescriptor
+                            .statedSlhDsaMode(parameters)
+                            .orElseThrow(() -> unstated("SLH-DSA signature mode"))
                             .getParameterName()
                             .toUpperCase(Locale.ROOT);
             default -> throw new IllegalArgumentException("Not a post-quantum signature key: " + algorithm);
@@ -127,12 +129,7 @@ public final class SignatureAlgorithms {
         return Boolean.parseBoolean(prehash);
     }
 
-    private static SLHDSASecurityCategory slhDsaCategory(String nistSecurityCategory) {
-        return Stream
-                .of(SLHDSASecurityCategory.values())
-                .filter(category -> category.getNistSecurityCategory().equals(nistSecurityCategory))
-                .findFirst()
-                .orElseThrow(
-                        () -> new IllegalArgumentException("No SLH-DSA security category " + nistSecurityCategory));
+    private static IllegalArgumentException unstated(String what) {
+        return new IllegalArgumentException("The parameter set states no " + what);
     }
 }

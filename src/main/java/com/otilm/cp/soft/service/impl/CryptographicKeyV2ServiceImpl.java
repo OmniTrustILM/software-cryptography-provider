@@ -49,6 +49,7 @@ import com.otilm.api.model.connector.cryptography.v2.key.PublicKeyDataV2Dto;
 import com.otilm.api.model.connector.cryptography.v2.key.ResolveKeysRequestV2Dto;
 import com.otilm.api.model.connector.cryptography.v2.key.ResolveKeysResponseV2Dto;
 import com.otilm.api.model.connector.cryptography.v2.material.EncryptedKeyMaterialV2Dto;
+import com.otilm.cp.soft.attribute.CreateKeyValues;
 import com.otilm.cp.soft.attribute.KeyAttributes;
 import com.otilm.cp.soft.attribute.KeySpecV2Attributes;
 import com.otilm.cp.soft.dao.entity.KeyData;
@@ -633,9 +634,16 @@ public class CryptographicKeyV2ServiceImpl implements CryptographicKeyV2Service 
         }
         return keys
                 .privateKeyNamed(alias.get())
-                .map(key -> admit(key, keys, resolution))
+                .map(key -> withCreateFormValues(admit(key, keys, resolution), key))
                 .orElseGet(() -> blocked(resolution, KeyEntryStatus.NOT_FOUND,
                         "The token holds no private key under the alias the handle names."));
+    }
+
+    private static KeyResolutionV2Dto withCreateFormValues(KeyResolutionV2Dto resolution, KeyData privateKey) {
+        if (resolution.getKey() != null) {
+            resolution.setCreateKeyAttributes(CreateKeyValues.of(privateKey));
+        }
+        return resolution;
     }
 
     /** The alias a handle names when it has the shape {@link KeyContextService#publishPair} issues. */

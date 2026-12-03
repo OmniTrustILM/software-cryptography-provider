@@ -54,10 +54,11 @@ public enum EcdsaCurveName {
     }
 
     public static List<BaseAttributeContentV2<?>> asStringAttributeContentList() {
-        return List
-                .of(values())
-                .stream()
-                .<BaseAttributeContentV2<?>>map(curve -> new StringAttributeContentV2(curve.name(), curve.getName()))
-                .toList();
+        return List.of(values()).stream().<BaseAttributeContentV2<?>>map(EcdsaCurveName::toAttributeContent).toList();
+    }
+
+    /** The form option for this constant. A reported value repeats it. */
+    public StringAttributeContentV2 toAttributeContent() {
+        return new StringAttributeContentV2(name(), getName());
     }
 }

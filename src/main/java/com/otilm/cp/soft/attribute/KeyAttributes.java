@@ -1,5 +1,7 @@
 package com.otilm.cp.soft.attribute;
 
+import com.otilm.api.model.client.attribute.RequestAttribute;
+import com.otilm.api.model.client.attribute.RequestAttributeV2;
 import com.otilm.api.model.common.attribute.common.AttributeType;
 import com.otilm.api.model.common.attribute.common.BaseAttribute;
 import com.otilm.api.model.common.attribute.common.MetadataAttribute;
@@ -12,11 +14,13 @@ import com.otilm.api.model.common.attribute.common.properties.MetadataAttributeP
 import com.otilm.api.model.common.attribute.v2.DataAttributeV2;
 import com.otilm.api.model.common.attribute.v2.GroupAttributeV2;
 import com.otilm.api.model.common.attribute.v2.MetadataAttributeV2;
+import com.otilm.api.model.common.attribute.v2.content.BaseAttributeContentV2;
 import com.otilm.api.model.common.attribute.v2.content.StringAttributeContentV2;
 import com.otilm.api.model.common.enums.cryptography.KeyAlgorithm;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 public class KeyAttributes {
@@ -106,11 +110,7 @@ public class KeyAttributes {
         attributeProperties.setReadOnly(false);
         attribute.setProperties(attributeProperties);
         // set content
-        attribute
-                .setContent(Stream
-                        .of(KeyAlgorithm.values())
-                        .map(item -> new StringAttributeContentV2(item.getLabel(), item.getCode()))
-                        .toList());
+        attribute.setContent(Stream.of(KeyAlgorithm.values()).map(KeyAttributes::algorithmOption).toList());
 
         return attribute;
     }
@@ -197,4 +197,13 @@ public class KeyAttributes {
         return metadataAttribute;
     }
 
+    /** The algorithm select's option for the algorithm, which a reported value repeats. */
+    public static StringAttributeContentV2 algorithmOption(KeyAlgorithm algorithm) {
+        return new StringAttributeContentV2(algorithm.getLabel(), algorithm.getCode());
+    }
+
+    /** A value of one of this connector's V2 data attributes. */
+    public static RequestAttribute v2Value(UUID uuid, String name, BaseAttributeContentV2<?> content) {
+        return new RequestAttributeV2(uuid, name, AttributeContentType.fromClass(content.getClass()), List.of(content));
+    }
 }
