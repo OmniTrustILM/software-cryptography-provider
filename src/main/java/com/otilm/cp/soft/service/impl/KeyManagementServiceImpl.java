@@ -147,7 +147,7 @@ public class KeyManagementServiceImpl implements KeyManagementService {
                 // create private key
                 CustomKeyValue customKeyValue = new CustomKeyValue();
                 HashMap<String, String> customKeyValues = new HashMap<>();
-                customKeyValues.put("curve.name", curveName.name());
+                customKeyValues.put(PrivateKeyDescriptor.CURVE_NAME, curveName.name());
                 customKeyValues.put("curve.description", curveName.getDescription());
                 customKeyValue.setValues(customKeyValues);
 
@@ -204,7 +204,8 @@ public class KeyManagementServiceImpl implements KeyManagementService {
 
                 CustomKeyValue customKeyValue = new CustomKeyValue();
                 HashMap<String, String> customKeyValues = new HashMap<>();
-                customKeyValues.put("level", Integer.toString(level.getNistSecurityCategory()));
+                customKeyValues
+                        .put(PrivateKeyDescriptor.MLDSA_LEVEL, Integer.toString(level.getNistSecurityCategory()));
                 customKeyValues.put("prehash", String.valueOf(forPreHash));
                 customKeyValue.setValues(customKeyValues);
 
@@ -251,9 +252,10 @@ public class KeyManagementServiceImpl implements KeyManagementService {
 
                 CustomKeyValue customKeyValue = new CustomKeyValue();
                 HashMap<String, String> customKeyValues = new HashMap<>();
-                customKeyValues.put("securityCategory", slhDsaSecurityCategory.getNistSecurityCategory());
+                customKeyValues
+                        .put(PrivateKeyDescriptor.SECURITY_CATEGORY, slhDsaSecurityCategory.getNistSecurityCategory());
                 customKeyValues.put("hash", hash.getHashName());
-                customKeyValues.put("tradeoff", tradeoff.name());
+                customKeyValues.put(PrivateKeyDescriptor.SLHDSA_TRADEOFF, tradeoff.name());
                 customKeyValues.put("prehash", String.valueOf(preHashKey));
                 customKeyValue.setValues(customKeyValues);
 
@@ -276,7 +278,9 @@ public class KeyManagementServiceImpl implements KeyManagementService {
 
                 CustomKeyValue customKeyValue = new CustomKeyValue();
                 HashMap<String, String> customKeyValues = new HashMap<>();
-                customKeyValues.put("securityCategory", String.valueOf(securityCategory.getNistSecurityCategory()));
+                customKeyValues
+                        .put(PrivateKeyDescriptor.SECURITY_CATEGORY,
+                                String.valueOf(securityCategory.getNistSecurityCategory()));
                 customKeyValue.setValues(customKeyValues);
 
                 // prepare private key

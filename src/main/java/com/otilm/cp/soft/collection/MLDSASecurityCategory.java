@@ -72,8 +72,12 @@ public enum MLDSASecurityCategory {
         return List
                 .of(values())
                 .stream()
-                .<BaseAttributeContentV2<?>>map(
-                        d -> new IntegerAttributeContentV2(d.name(), d.getNistSecurityCategory()))
+                .<BaseAttributeContentV2<?>>map(MLDSASecurityCategory::toAttributeContent)
                 .toList();
+    }
+
+    /** The form option for this constant. A reported value repeats it. */
+    public IntegerAttributeContentV2 toAttributeContent() {
+        return new IntegerAttributeContentV2(name(), getNistSecurityCategory());
     }
 }

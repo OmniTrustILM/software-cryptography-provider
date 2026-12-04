@@ -237,6 +237,45 @@ class WireGoldenTest {
                                 IMPORTED_KEY_REFERENCE)));
     }
 
+    /** Core finds a reported create-form value by its definition, so the value repeats the definition's own option. */
+    @Test
+    void v2KeyResolutionReportsTheCurveAsItsPublishedOption() throws Exception {
+        String token = tokenScope("wireGoldenResolve");
+        HttpResponse<String> pair = post("/v2/cryptographyProvider/keys",
+                """
+                        {%s,"tokenProfileAttributes":[],"keyRequestType":"keyPair","executionMode":"synchronous",
+                         "keyCreationId":"wire-v2-resolve","createKeyAttributes":[%s,%s,%s]}"""
+                        .formatted(token, string("data_keyAlias", "wire-v2-resolve"),
+                                string("data_keyAlgorithm", "ECDSA"), string("data_ecdsaCurve", "secp256r1")));
+        JsonNode handle = JSON.readTree(pair.body()).get("keyPairMeta");
+
+        HttpResponse<String> resolved = post("/v2/cryptographyProvider/keys/resolve", """
+                {%s,"tokenProfileAttributes":[],"keyRequestType":"keyPair",
+                 "keys":[{"identifier":"0","keyMeta":%s}]}""".formatted(token, handle));
+
+        JsonNode definition = named("data_ecdsaCurve", JSON.readTree(get("/v2/attributes").body()).get("definitions"));
+        ObjectNode expected = JSON.createObjectNode();
+        expected.set("uuid", definition.get("uuid"));
+        expected.put("name", "data_ecdsaCurve");
+        expected.set("contentType", definition.get("contentType"));
+        expected.put("version", "v2");
+        expected.set("content", JSON.createArrayNode().add(named("secp256r1", definition.get("content"), "reference")));
+        JsonNode results = JSON.readTree(resolved.body()).get("results");
+        assertEquals(expected, named("data_ecdsaCurve", results.get(0).get("createKeyAttributes")));
+    }
+
+    private static JsonNode named(String name, JsonNode items) {
+        return named(name, items, "name");
+    }
+
+    private static JsonNode named(String value, JsonNode items, String field) {
+        return items
+                .valueStream()
+                .filter(item -> value.equals(item.path(field).asText()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No item with " + field + " " + value + " in " + items));
+    }
+
     /** A v2 attribute as core writes it: its version, and content without a type. */
     private static String string(String name, String value) {
         return """

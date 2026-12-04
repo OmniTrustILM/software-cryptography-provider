@@ -18,6 +18,9 @@ import com.otilm.cp.soft.attribute.MLKEMAttributes;
 import com.otilm.cp.soft.attribute.RsaKeyAttributes;
 import com.otilm.cp.soft.attribute.SLHDSAKeyAttributes;
 import com.otilm.cp.soft.collection.EcdsaCurveName;
+import com.otilm.cp.soft.collection.MLDSASecurityCategory;
+import com.otilm.cp.soft.collection.MLKEMSecurityCategory;
+import com.otilm.cp.soft.collection.SLHDSASecurityCategory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -40,6 +43,11 @@ public final class KeyRequestFixtures {
     /** A request creating an ML-DSA-65 key pair that signs the message itself, under a token of the given name. */
     public static CreateKeyRequestV2Dto mldsaKeyPair(String tokenName, String alias) {
         return keyPair(tokenName, mldsaAttributes(alias));
+    }
+
+    /** A request creating an ML-KEM-768 key pair under a token of the given name. */
+    public static CreateKeyRequestV2Dto mlkemKeyPair(String tokenName, String alias) {
+        return keyPair(tokenName, alias, mlkem(MLKEMSecurityCategory.CATEGORY_3));
     }
 
     /** A request creating a key pair from the given algorithm and parameter attributes. */
@@ -65,26 +73,34 @@ public final class KeyRequestFixtures {
                                                 .string(EcdsaKeyAttributes.ATTRIBUTE_DATA_ECDSA_CURVE, curve.name()))));
         Stream<Arguments> postQuantum = Stream
                 .of(Arguments.of("Falcon-1024", List.of(algorithm(KeyAlgorithm.FALCON))),
-                        Arguments
-                                .of("ML-DSA-65",
-                                        List
-                                                .of(algorithm(KeyAlgorithm.MLDSA),
-                                                        stated(MLDSAKeyAttributes.ATTRIBUTE_DATA_MLDSA_LEVEL,
-                                                                new IntegerAttributeContentV2("MLDSA_65", 3)))),
-                        Arguments
-                                .of("SLH-DSA-SHA2-128F", List
-                                        .of(algorithm(KeyAlgorithm.SLHDSA),
-                                                stated(SLHDSAKeyAttributes.ATTRIBUTE_DATA_SLHDSA_SECURITY_CATEGORY,
-                                                        new StringAttributeContentV2("CATEGORY_1", "1")),
-                                                stated(SLHDSAKeyAttributes.ATTRIBUTE_DATA_SLHDSA_SIGNATURE_MODE,
-                                                        new StringAttributeContentV2("FAST", "FAST")))),
-                        Arguments
-                                .of("ML-KEM-768",
-                                        List
-                                                .of(algorithm(KeyAlgorithm.MLKEM),
-                                                        stated(MLKEMAttributes.ATTRIBUTE_DATA_MLKEM_LEVEL,
-                                                                new IntegerAttributeContentV2("CATEGORY_3", 3)))));
+                        Arguments.of("ML-DSA-65", mldsa(MLDSASecurityCategory.MLDSA_65)),
+                        Arguments.of("ML-DSA-87", mldsa(MLDSASecurityCategory.MLDSA_87)),
+                        Arguments.of("SLH-DSA-SHA2-128F", slhdsa(SLHDSASecurityCategory.CATEGORY_1, "FAST")),
+                        Arguments.of("SLH-DSA-SHA2-192S", slhdsa(SLHDSASecurityCategory.CATEGORY_3, "SMALL")),
+                        Arguments.of("ML-KEM-768", mlkem(MLKEMSecurityCategory.CATEGORY_3)),
+                        Arguments.of("ML-KEM-512", mlkem(MLKEMSecurityCategory.CATEGORY_1)));
         return Stream.concat(rsa, Stream.concat(curves, postQuantum));
+    }
+
+    private static List<RequestAttribute> mldsa(MLDSASecurityCategory level) {
+        return List
+                .of(algorithm(KeyAlgorithm.MLDSA), stated(MLDSAKeyAttributes.ATTRIBUTE_DATA_MLDSA_LEVEL,
+                        new IntegerAttributeContentV2(level.name(), level.getNistSecurityCategory())));
+    }
+
+    private static List<RequestAttribute> slhdsa(SLHDSASecurityCategory category, String mode) {
+        return List
+                .of(algorithm(KeyAlgorithm.SLHDSA),
+                        stated(SLHDSAKeyAttributes.ATTRIBUTE_DATA_SLHDSA_SECURITY_CATEGORY,
+                                new StringAttributeContentV2(category.name(), category.getNistSecurityCategory())),
+                        stated(SLHDSAKeyAttributes.ATTRIBUTE_DATA_SLHDSA_SIGNATURE_MODE,
+                                new StringAttributeContentV2(mode, mode)));
+    }
+
+    private static List<RequestAttribute> mlkem(MLKEMSecurityCategory level) {
+        return List
+                .of(algorithm(KeyAlgorithm.MLKEM), stated(MLKEMAttributes.ATTRIBUTE_DATA_MLKEM_LEVEL,
+                        new IntegerAttributeContentV2(level.name(), level.getNistSecurityCategory())));
     }
 
     private static RequestAttribute algorithm(KeyAlgorithm algorithm) {

@@ -5,6 +5,7 @@ import com.otilm.api.model.common.attribute.v2.content.StringAttributeContentV2;
 
 import java.util.List;
 import java.util.stream.Stream;
+import org.springframework.lang.Nullable;
 
 public enum SLHDSASecurityCategory {
     CATEGORY_1("1", 256, 512, "128"),
@@ -51,11 +52,22 @@ public enum SLHDSASecurityCategory {
         return nistSecurityCategory;
     }
 
+    @Nullable
+    public static SLHDSASecurityCategory resolve(String nistSecurityCategory) {
+        for (SLHDSASecurityCategory category : VALUES) {
+            if (category.nistSecurityCategory.equals(nistSecurityCategory)) {
+                return category;
+            }
+        }
+        return null;
+    }
+
     public static List<BaseAttributeContentV2<?>> asStringAttributeContentList() {
-        return Stream
-                .of(values())
-                .<BaseAttributeContentV2<?>>map(
-                        d -> new StringAttributeContentV2(d.name(), d.getNistSecurityCategory()))
-                .toList();
+        return Stream.of(values()).<BaseAttributeContentV2<?>>map(SLHDSASecurityCategory::toAttributeContent).toList();
+    }
+
+    /** The form option for this constant. A reported value repeats it. */
+    public StringAttributeContentV2 toAttributeContent() {
+        return new StringAttributeContentV2(name(), getNistSecurityCategory());
     }
 }
