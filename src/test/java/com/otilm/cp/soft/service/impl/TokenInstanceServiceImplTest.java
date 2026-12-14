@@ -108,6 +108,105 @@ class TokenInstanceServiceImplTest {
                         () -> tokenInstanceService.activateTokenInstance(uuid, List.of()));
     }
 
+    /**
+     * Whether a token is created or selected is stated by the action, so a request without it cannot be acted on and is
+     * refused by naming the attribute rather than failing on the absent value.
+     */
+    @Test
+    void refusesACreateRequestThatStatesNoAction() {
+        // given
+        TokenInstanceRequestDto request = createRequest("NoActionToken", new SecretAttributeContentData("00000000"));
+        request
+                .getAttributes()
+                .removeIf(a -> a.getName().equals(TokenInstanceAttributes.ATTRIBUTE_DATA_CREATE_TOKEN_ACTION));
+
+        // when
+        TokenInstanceException refused = Assertions
+                .assertThrows(TokenInstanceException.class, () -> tokenInstanceService.createTokenInstance(request));
+
+        // then
+        Assertions
+                .assertTrue(refused.getMessage().contains(TokenInstanceAttributes.ATTRIBUTE_DATA_CREATE_TOKEN_ACTION));
+        Assertions
+                .assertTrue(
+                        tokenInstanceRepository.findAll().stream().noneMatch(t -> "NoActionToken".equals(t.getName())));
+    }
+
+    /** A new token is created under the name the request states, so a request naming none is refused. */
+    @Test
+    void refusesACreateRequestThatNamesNoToken() {
+        // given
+        TokenInstanceRequestDto request = createRequest("UnnamedToken", new SecretAttributeContentData("00000000"));
+        request
+                .getAttributes()
+                .removeIf(a -> a.getName().equals(TokenInstanceAttributes.ATTRIBUTE_DATA_NEW_TOKEN_NAME));
+
+        // when
+        TokenInstanceException refused = Assertions
+                .assertThrows(TokenInstanceException.class, () -> tokenInstanceService.createTokenInstance(request));
+
+        // then
+        Assertions.assertTrue(refused.getMessage().contains(TokenInstanceAttributes.ATTRIBUTE_DATA_NEW_TOKEN_NAME));
+    }
+
+    /** Selecting an existing token needs the token it selects. */
+    @Test
+    void refusesARequestForAnExistingTokenThatSelectsNone() {
+        // given
+        TokenInstanceRequestDto request = selectRequest(null);
+
+        // when
+        TokenInstanceException refused = Assertions
+                .assertThrows(TokenInstanceException.class, () -> tokenInstanceService.createTokenInstance(request));
+
+        // then
+        Assertions
+                .assertTrue(
+                        refused.getMessage().contains(TokenInstanceAttributes.ATTRIBUTE_DATA_SELECT_EXISTING_TOKEN));
+    }
+
+    /** A selection that is not a UUID identifies no token, and says so rather than failing on the parse. */
+    @Test
+    void refusesARequestForAnExistingTokenSelectedByNoUuid() {
+        // given
+        TokenInstanceRequestDto request = selectRequest("not-a-uuid");
+
+        // when
+        // then
+        Assertions.assertThrows(TokenInstanceException.class, () -> tokenInstanceService.createTokenInstance(request));
+    }
+
+    /** An action that is neither creation nor selection is refused. */
+    @Test
+    void refusesACreateRequestWithAnUnknownAction() {
+        // given
+        TokenInstanceRequestDto request = new TokenInstanceRequestDto();
+        request.setKind("SOFT");
+        request.setName("UnknownAction");
+        request
+                .setAttributes(
+                        List.of(stringAttribute(TokenInstanceAttributes.ATTRIBUTE_DATA_CREATE_TOKEN_ACTION, "rename")));
+
+        // when
+        // then
+        Assertions.assertThrows(TokenInstanceException.class, () -> tokenInstanceService.createTokenInstance(request));
+    }
+
+    /** A request selecting an existing token by the given value, or stating no selection when it is null. */
+    private static TokenInstanceRequestDto selectRequest(String selected) {
+        TokenInstanceRequestDto request = new TokenInstanceRequestDto();
+        request.setKind("SOFT");
+        request.setName("Selected");
+
+        List<RequestAttribute> attributes = new ArrayList<>();
+        attributes.add(stringAttribute(TokenInstanceAttributes.ATTRIBUTE_DATA_CREATE_TOKEN_ACTION, "existing"));
+        if (selected != null) {
+            attributes.add(stringAttribute(TokenInstanceAttributes.ATTRIBUTE_DATA_SELECT_EXISTING_TOKEN, selected));
+        }
+        request.setAttributes(attributes);
+        return request;
+    }
+
     /** Activation refuses a token that already carries a code, so the stored one is cleared to reach the read. */
     private void clearTheStoredCode(UUID uuid) throws NotFoundException {
         TokenInstance stored = tokenInstanceService.getTokenInstanceEntity(uuid);
