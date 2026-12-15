@@ -37,6 +37,9 @@ public class TokenInstanceServiceImpl implements TokenInstanceService {
 
     private static final Logger logger = LoggerFactory.getLogger(TokenInstanceServiceImpl.class);
 
+    private static final String NEW_TOKEN = "new";
+    private static final String EXISTING_TOKEN = "existing";
+
     private TokenInstanceRepository tokenInstanceRepository;
     private KeyStoreCacheService keyStoreCacheService;
     private EntityManager entityManager;
@@ -79,13 +82,10 @@ public class TokenInstanceServiceImpl implements TokenInstanceService {
 
     @Override
     public TokenInstanceDto createTokenInstance(TokenInstanceRequestDto request) throws AlreadyExistException {
-        final String action = requiredString(TokenInstanceAttributes.ATTRIBUTE_DATA_CREATE_TOKEN_ACTION,
-                request.getAttributes(),
-                "The request does not say whether to create a new token or select an existing one");
+        final String action = action(request.getAttributes());
 
-        if (action.equals("new")) {
-            final String tokenName = requiredString(TokenInstanceAttributes.ATTRIBUTE_DATA_NEW_TOKEN_NAME,
-                    request.getAttributes(), "The request does not name the token to create");
+        if (action.equals(NEW_TOKEN)) {
+            final String tokenName = newTokenName(request.getAttributes());
 
             if (tokenInstanceRepository.findByName(tokenName).isPresent()) {
                 throw new AlreadyExistException(TokenInstance.class, request.getName());
@@ -110,7 +110,7 @@ public class TokenInstanceServiceImpl implements TokenInstanceService {
             tokenInstanceRepository.save(instance);
 
             return instance.mapToDto();
-        } else if (action.equals("existing")) {
+        } else if (action.equals(EXISTING_TOKEN)) {
             final UUID tokenUuid = selectedToken(request.getAttributes());
 
             TokenInstance tokenInstance = tokenInstanceRepository
@@ -130,8 +130,34 @@ public class TokenInstanceServiceImpl implements TokenInstanceService {
 
             return tokenInstance.mapToDto();
         } else {
-            throw new TokenInstanceException("Unknown operation to create Token: " + action);
+            throw unknownAction(action);
         }
+    }
+
+    @Override
+    public void requireTokenAddress(List<RequestAttribute> attributes) {
+        String action = action(attributes);
+        if (action.equals(NEW_TOKEN)) {
+            newTokenName(attributes);
+        } else if (action.equals(EXISTING_TOKEN)) {
+            selectedToken(attributes);
+        } else {
+            throw unknownAction(action);
+        }
+    }
+
+    private static String action(List<RequestAttribute> attributes) {
+        return requiredString(TokenInstanceAttributes.ATTRIBUTE_DATA_CREATE_TOKEN_ACTION, attributes,
+                "The request does not say whether to create a new token or select an existing one");
+    }
+
+    private static String newTokenName(List<RequestAttribute> attributes) {
+        return requiredString(TokenInstanceAttributes.ATTRIBUTE_DATA_NEW_TOKEN_NAME, attributes,
+                "The request does not name the token to create");
+    }
+
+    private static TokenInstanceException unknownAction(String action) {
+        return new TokenInstanceException("Unknown operation to create Token: " + action);
     }
 
     private static UUID selectedToken(List<RequestAttribute> attributes) {

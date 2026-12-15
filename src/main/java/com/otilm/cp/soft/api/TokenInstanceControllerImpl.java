@@ -46,6 +46,9 @@ public class TokenInstanceControllerImpl implements TokenInstanceController {
 
     @Override
     public TokenInstanceDto createTokenInstance(TokenInstanceRequestDto request) throws AlreadyExistException {
+        if (request.getAttributes() != null) {
+            tokenInstanceService.requireTokenAddress(request.getAttributes());
+        }
         if (!attributeService.validateAttributes(request.getKind(), request.getAttributes())) {
             throw new ValidationException("Token instance attributes validation failed.");
         }

@@ -21,6 +21,13 @@ public interface TokenInstanceService {
 
     TokenInstanceDto createTokenInstance(TokenInstanceRequestDto request) throws AlreadyExistException;
 
+    /**
+     * Refuses a create request that does not state whether it creates or selects a token, or leaves out the name or
+     * selection that its action needs. The refusal names the attribute, which the definitions' validation answers only
+     * by its label and only while no token exists, so this runs first.
+     */
+    void requireTokenAddress(List<RequestAttribute> attributes);
+
     void removeTokenInstance(UUID uuid) throws NotFoundException;
 
     TokenInstanceStatusDto getTokenInstanceStatus(UUID uuid) throws NotFoundException;
