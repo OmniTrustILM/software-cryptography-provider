@@ -3,9 +3,11 @@ package com.otilm.cp.soft.api;
 import com.otilm.cp.soft.service.TokenInstanceService;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -14,6 +16,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -74,6 +77,37 @@ class TokenInstanceCreateWireTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(701))
                 .andExpect(jsonPath("$.errors[0].error", containsString(missing)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"""
+            {"name":"wireNoAttributes","kind":"SOFT"}""", """
+            {"name":"wireNullAttributes","kind":"SOFT","attributes":null}"""})
+    void refusesACreateRequestWithoutAttributesNamingTheAction(String body) throws Exception {
+        // when
+        // then
+        mockMvc
+                .perform(post("/v1/cryptographyProvider/tokens").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(701))
+                .andExpect(jsonPath("$.errors[0].error", containsString("data_createTokenAction")));
+    }
+
+    @Test
+    void leavesAnActionOfTheWrongTypeToTheDefinitionsValidation() throws Exception {
+        // given
+        String action = """
+                {"name":"data_createTokenAction","content":[{"reference":"new","data":{"value":"new"}}],"version":"v2"}""";
+        String body = """
+                {"name":"wireWrongType","kind":"SOFT","attributes":[%s,%s,%s]}"""
+                .formatted(action, string("data_newTokenName", "wireWrongType"), CODE);
+
+        // when
+        // then
+        mockMvc
+                .perform(post("/v1/cryptographyProvider/tokens").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$", hasItem(containsString("Wrong type of value for attribute Token Action"))));
     }
 
     private static String string(String name, String value) {
