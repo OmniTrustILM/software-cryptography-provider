@@ -4,12 +4,10 @@ import com.otilm.api.exception.AlreadyExistException;
 import com.otilm.api.exception.NotFoundException;
 import com.otilm.api.model.client.attribute.RequestAttribute;
 import com.otilm.api.model.common.attribute.common.MetadataAttribute;
-import com.otilm.api.model.common.attribute.v2.content.StringAttributeContentV2;
 import com.otilm.api.model.connector.cryptography.enums.TokenInstanceStatus;
 import com.otilm.api.model.connector.cryptography.token.TokenInstanceDto;
 import com.otilm.api.model.connector.cryptography.token.TokenInstanceRequestDto;
 import com.otilm.api.model.connector.cryptography.token.TokenInstanceStatusDto;
-import com.otilm.core.util.AttributeDefinitionUtils;
 import com.otilm.cp.soft.attribute.TokenInstanceActivationAttributes;
 import com.otilm.cp.soft.attribute.TokenInstanceAttributes;
 import com.otilm.cp.soft.dao.entity.TokenInstance;
@@ -38,6 +36,9 @@ import org.springframework.stereotype.Service;
 public class TokenInstanceServiceImpl implements TokenInstanceService {
 
     private static final Logger logger = LoggerFactory.getLogger(TokenInstanceServiceImpl.class);
+
+    private static final String NEW_TOKEN = "new";
+    private static final String EXISTING_TOKEN = "existing";
 
     private TokenInstanceRepository tokenInstanceRepository;
     private KeyStoreCacheService keyStoreCacheService;
@@ -81,16 +82,10 @@ public class TokenInstanceServiceImpl implements TokenInstanceService {
 
     @Override
     public TokenInstanceDto createTokenInstance(TokenInstanceRequestDto request) throws AlreadyExistException {
-        final String action = AttributeDefinitionUtils
-                .getSingleItemAttributeContentValue(TokenInstanceAttributes.ATTRIBUTE_DATA_CREATE_TOKEN_ACTION,
-                        request.getAttributes(), StringAttributeContentV2.class)
-                .getData();
+        final String action = action(request.getAttributes());
 
-        if (action.equals("new")) {
-            final String tokenName = AttributeDefinitionUtils
-                    .getSingleItemAttributeContentValue(TokenInstanceAttributes.ATTRIBUTE_DATA_NEW_TOKEN_NAME,
-                            request.getAttributes(), StringAttributeContentV2.class)
-                    .getData();
+        if (action.equals(NEW_TOKEN)) {
+            final String tokenName = newTokenName(request.getAttributes());
 
             if (tokenInstanceRepository.findByName(tokenName).isPresent()) {
                 throw new AlreadyExistException(TokenInstance.class, request.getName());
@@ -115,21 +110,12 @@ public class TokenInstanceServiceImpl implements TokenInstanceService {
             tokenInstanceRepository.save(instance);
 
             return instance.mapToDto();
-        } else if (action.equals("existing")) {
-            final String tokenUuid = AttributeDefinitionUtils
-                    .getSingleItemAttributeContentValue(TokenInstanceAttributes.ATTRIBUTE_DATA_SELECT_EXISTING_TOKEN,
-                            request.getAttributes(), StringAttributeContentV2.class)
-                    .getData();
-
-            final String tokenName = AttributeDefinitionUtils
-                    .getSingleItemAttributeContentValue(TokenInstanceAttributes.ATTRIBUTE_DATA_SELECT_EXISTING_TOKEN,
-                            request.getAttributes(), StringAttributeContentV2.class)
-                    .getReference();
+        } else if (action.equals(EXISTING_TOKEN)) {
+            final UUID tokenUuid = selectedToken(request.getAttributes());
 
             TokenInstance tokenInstance = tokenInstanceRepository
-                    .findByUuid(UUID.fromString(tokenUuid))
-                    .orElseThrow(
-                            () -> new TokenInstanceException("Token " + tokenName + "(" + tokenUuid + ") not found"));
+                    .findByUuid(tokenUuid)
+                    .orElseThrow(() -> new TokenInstanceException("Token " + tokenUuid + " not found"));
 
             // try to activate token using provided code
             final String tokenCode = requiredCode(TokenInstanceAttributes.ATTRIBUTE_DATA_TOKEN_CODE,
@@ -144,8 +130,56 @@ public class TokenInstanceServiceImpl implements TokenInstanceService {
 
             return tokenInstance.mapToDto();
         } else {
-            throw new TokenInstanceException("Unknown operation to create Token: " + action);
+            throw unknownAction(action);
         }
+    }
+
+    @Override
+    public void requireTokenAddress(List<RequestAttribute> attributes) {
+        String action = action(attributes);
+        if (action.equals(NEW_TOKEN)) {
+            newTokenName(attributes);
+        } else if (action.equals(EXISTING_TOKEN)) {
+            selectedToken(attributes);
+        } else {
+            throw unknownAction(action);
+        }
+    }
+
+    private static String action(List<RequestAttribute> attributes) {
+        return requiredString(TokenInstanceAttributes.ATTRIBUTE_DATA_CREATE_TOKEN_ACTION, attributes,
+                "The request does not say whether to create a new token or select an existing one");
+    }
+
+    private static String newTokenName(List<RequestAttribute> attributes) {
+        return requiredString(TokenInstanceAttributes.ATTRIBUTE_DATA_NEW_TOKEN_NAME, attributes,
+                "The request does not name the token to create");
+    }
+
+    private static TokenInstanceException unknownAction(String action) {
+        return new TokenInstanceException("Unknown operation to create Token: " + action);
+    }
+
+    private static UUID selectedToken(List<RequestAttribute> attributes) {
+        String selected = requiredString(TokenInstanceAttributes.ATTRIBUTE_DATA_SELECT_EXISTING_TOKEN, attributes,
+                "The request does not select the token to use");
+        try {
+            return UUID.fromString(selected);
+        } catch (IllegalArgumentException e) {
+            throw new TokenInstanceException("The selected token is not identified by a UUID");
+        }
+    }
+
+    /**
+     * Text a request has to state. A request missing it is answered by naming the attribute, since that is what the
+     * caller has to add, rather than by failing on the absent value further in.
+     */
+    private static String requiredString(String attributeName, List<RequestAttribute> attributes, String whenMissing) {
+        String stated = AttributeValue.string(attributeName, attributes);
+        if (stated == null) {
+            throw new TokenInstanceException(whenMissing + " (" + attributeName + ")");
+        }
+        return stated;
     }
 
     /**

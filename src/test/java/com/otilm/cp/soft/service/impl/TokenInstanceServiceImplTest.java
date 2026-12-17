@@ -108,6 +108,143 @@ class TokenInstanceServiceImplTest {
                         () -> tokenInstanceService.activateTokenInstance(uuid, List.of()));
     }
 
+    @Test
+    void refusesACreateRequestThatStatesNoAction() {
+        // given
+        TokenInstanceRequestDto request = createRequest("NoActionToken", new SecretAttributeContentData("00000000"));
+        request
+                .getAttributes()
+                .removeIf(a -> a.getName().equals(TokenInstanceAttributes.ATTRIBUTE_DATA_CREATE_TOKEN_ACTION));
+
+        // when
+        TokenInstanceException refused = Assertions
+                .assertThrows(TokenInstanceException.class, () -> tokenInstanceService.createTokenInstance(request));
+
+        // then
+        Assertions
+                .assertTrue(refused.getMessage().contains(TokenInstanceAttributes.ATTRIBUTE_DATA_CREATE_TOKEN_ACTION));
+        Assertions
+                .assertTrue(
+                        tokenInstanceRepository.findAll().stream().noneMatch(t -> "NoActionToken".equals(t.getName())));
+    }
+
+    @Test
+    void refusesACreateRequestThatNamesNoToken() {
+        // given
+        TokenInstanceRequestDto request = createRequest("UnnamedToken", new SecretAttributeContentData("00000000"));
+        request
+                .getAttributes()
+                .removeIf(a -> a.getName().equals(TokenInstanceAttributes.ATTRIBUTE_DATA_NEW_TOKEN_NAME));
+
+        // when
+        TokenInstanceException refused = Assertions
+                .assertThrows(TokenInstanceException.class, () -> tokenInstanceService.createTokenInstance(request));
+
+        // then
+        Assertions.assertTrue(refused.getMessage().contains(TokenInstanceAttributes.ATTRIBUTE_DATA_NEW_TOKEN_NAME));
+    }
+
+    @Test
+    void refusesARequestForAnExistingTokenThatSelectsNone() {
+        // given
+        TokenInstanceRequestDto request = selectRequest(null, null);
+
+        // when
+        TokenInstanceException refused = Assertions
+                .assertThrows(TokenInstanceException.class, () -> tokenInstanceService.createTokenInstance(request));
+
+        // then
+        Assertions
+                .assertTrue(
+                        refused.getMessage().contains(TokenInstanceAttributes.ATTRIBUTE_DATA_SELECT_EXISTING_TOKEN));
+    }
+
+    @Test
+    void refusesARequestForAnExistingTokenSelectedByNoUuid() {
+        // given
+        TokenInstanceRequestDto request = selectRequest("not-a-uuid", null);
+
+        // when
+        TokenInstanceException refused = Assertions
+                .assertThrows(TokenInstanceException.class, () -> tokenInstanceService.createTokenInstance(request));
+
+        // then
+        Assertions.assertEquals("The selected token is not identified by a UUID", refused.getMessage());
+    }
+
+    @Test
+    void refusesARequestForAnAbsentTokenNamingItByItsUuid() {
+        // given
+        UUID absent = UUID.randomUUID();
+        TokenInstanceRequestDto request = selectRequest(absent.toString(), new SecretAttributeContentData("00000000"));
+
+        // when
+        TokenInstanceException refused = Assertions
+                .assertThrows(TokenInstanceException.class, () -> tokenInstanceService.createTokenInstance(request));
+
+        // then
+        Assertions.assertEquals("Token " + absent + " not found", refused.getMessage());
+    }
+
+    @Test
+    void selectsAnExistingTokenByItsUuid() throws AlreadyExistException {
+        // given
+        TokenInstanceDto existing = tokenInstanceService
+                .createTokenInstance(createRequest("SelectedByUuid", new SecretAttributeContentData("00000000")));
+        TokenInstanceRequestDto request = selectRequest(existing.getUuid(), new SecretAttributeContentData("00000000"));
+
+        // when
+        TokenInstanceDto selected = tokenInstanceService.createTokenInstance(request);
+
+        // then
+        Assertions.assertEquals(existing.getUuid(), selected.getUuid());
+    }
+
+    @Test
+    void refusesACreateRequestWithAnUnknownAction() {
+        // given
+        TokenInstanceRequestDto request = createRequest("UnknownAction", new SecretAttributeContentData("00000000"));
+        request
+                .getAttributes()
+                .replaceAll(a -> a.getName().equals(TokenInstanceAttributes.ATTRIBUTE_DATA_CREATE_TOKEN_ACTION)
+                        ? stringAttribute(TokenInstanceAttributes.ATTRIBUTE_DATA_CREATE_TOKEN_ACTION, "rename")
+                        : a);
+
+        // when
+        TokenInstanceException refused = Assertions
+                .assertThrows(TokenInstanceException.class, () -> tokenInstanceService.createTokenInstance(request));
+
+        // then
+        Assertions.assertEquals("Unknown operation to create Token: rename", refused.getMessage());
+    }
+
+    /**
+     * The selection's display reference is a name that differs from every token's, so nothing but the UUID it carries
+     * can identify the token.
+     */
+    private static TokenInstanceRequestDto selectRequest(String selected, SecretAttributeContentData code) {
+        TokenInstanceRequestDto request = new TokenInstanceRequestDto();
+        request.setKind("SOFT");
+        request.setName("Selected");
+
+        List<RequestAttribute> attributes = new ArrayList<>();
+        attributes.add(stringAttribute(TokenInstanceAttributes.ATTRIBUTE_DATA_CREATE_TOKEN_ACTION, "existing"));
+        if (selected != null) {
+            RequestAttributeV2 selection = new RequestAttributeV2();
+            selection.setName(TokenInstanceAttributes.ATTRIBUTE_DATA_SELECT_EXISTING_TOKEN);
+            selection.setContent(List.of(new StringAttributeContentV2("Display name of no token", selected)));
+            attributes.add(selection);
+        }
+        if (code != null) {
+            RequestAttributeV2 tokenCode = new RequestAttributeV2();
+            tokenCode.setName(TokenInstanceAttributes.ATTRIBUTE_DATA_TOKEN_CODE);
+            tokenCode.setContent(List.of(new SecretAttributeContentV2("code", code)));
+            attributes.add(tokenCode);
+        }
+        request.setAttributes(attributes);
+        return request;
+    }
+
     /** Activation refuses a token that already carries a code, so the stored one is cleared to reach the read. */
     private void clearTheStoredCode(UUID uuid) throws NotFoundException {
         TokenInstance stored = tokenInstanceService.getTokenInstanceEntity(uuid);
