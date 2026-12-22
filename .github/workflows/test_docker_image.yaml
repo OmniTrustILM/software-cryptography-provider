@@ -23,5 +23,6 @@ jobs:
       cache-scope: software-cryptography-provider
       # Check PR already runs the full suite on PRs to main, so these builds run only the image-smoke tests there.
       build-args: |
+        APK_UPGRADE_RUN=${{ github.run_id }}-${{ github.run_attempt }}
         VERSION=${{ github.ref_name }}
         MAVEN_TEST_GROUPS=${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 'image-smoke' || '' }}

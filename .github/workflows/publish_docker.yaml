@@ -30,4 +30,5 @@ jobs:
       image: ilm/software-cryptography-provider
       cache-scope: software-cryptography-provider
       build-args: |
+        APK_UPGRADE_RUN=${{ github.run_id }}-${{ github.run_attempt }}
         VERSION=${{ github.ref_name }}
