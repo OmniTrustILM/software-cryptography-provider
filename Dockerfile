@@ -57,7 +57,9 @@ COPY --from=optimize /javaruntime $JAVA_HOME
 
 LABEL org.opencontainers.image.authors="ILM <ilm@omnitrust.com>"
 
-# apply outstanding Alpine security updates on top of the base image
+# Pick up Alpine security fixes published after the alpine:3.24 image was built.
+# A per-run value stops the build cache replaying an upgrade layer made before those fixes existed.
+ARG APK_UPGRADE_RUN
 RUN apk --no-cache upgrade
 
 # add non root user software-cryptography-provider
