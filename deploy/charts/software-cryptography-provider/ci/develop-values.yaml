@@ -1,0 +1,25 @@
+# Values for `ct install` in a kind cluster, not a deployment example. The job builds the
+# repository's Dockerfile with this tag and loads the image into the node.
+image:
+  tag: ci-test
+  pullPolicy: IfNotPresent
+
+# The cluster has no database, so a sidecar provides one with the chart's default credentials.
+global:
+  database:
+    pgBouncer:
+      enabled: false
+
+database:
+  host: "localhost"
+
+sidecarContainers:
+  - name: postgres
+    image: postgres:18-alpine
+    env:
+      - name: POSTGRES_DB
+        value: ilmdb
+      - name: POSTGRES_USER
+        value: ilmuser
+      - name: POSTGRES_PASSWORD
+        value: your-strong-password

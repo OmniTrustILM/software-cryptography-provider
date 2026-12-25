@@ -2,15 +2,13 @@
 
 > This repository is part of the commercial open-source project ILM. You can find more information about the project at the [ILM](https://github.com/OmniTrustILM/ilm) repository, including the contribution guide.
 
-Software Cryptography Provider `Connector` is the implementation of the following `Function Groups` and `Kinds`:
+Software Cryptography Provider implements the Cryptography Provider v2 interface and, for existing tokens, the deprecated v1 interface with the following `Function Group` and `Kind`:
 
 | Function Group          | Kind   |
 |-------------------------|--------|
 | `Cryptography Provider` | `SOFT` |
 
 Software Cryptography Provider implements cryptographic key management function based on the software keystore managed data. Therefore, it is not recommended to use this provider for the production environment, where you require higher protection of the cryptographic keys. The Software Cryptography Provider is intended for the development and testing purposes.
-
-It is compatible with the `Cryptography Provider` interface. This entity provider utilizes the SSH authorized connection with the servers and provider the location configuration of the keystore with access to generate and manipulate the content.
 
 Software Cryptography Provider `Connector` allows you to perform the following operations:
 - Manage Token instances
@@ -19,7 +17,7 @@ Software Cryptography Provider `Connector` allows you to perform the following o
 
 ## Database requirements
 
-Software Cryptography Provider `Connector` requires the PostgreSQL database to store the data. (at lease version 12+)
+Software Cryptography Provider `Connector` requires the PostgreSQL database to store the data. (at least version 12)
 
 ## Supported key algorithms
 
@@ -29,7 +27,7 @@ Software Cryptography Provider `Connector` supports the following asymmetric alg
 |-----------|------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `RSA`     | Asymmetric | Key lengths `1024`, `2048`, `4096`                                                                                                                    |
 | `ECDSA`   | Asymmetric | Named curves `secp192r1`, `secp224r1`, `secp256r1`, `secp384r1`, `secp521r1`                                                                          |
-| `FALCON`  | Asymmetric | With `512` and `1024` degrees spec                                                                                                                    |
+| `FALCON`  | Asymmetric | Degree `1024`. Degree `512` only through the v1 interface                                                                                             |
 | `ML-DSA`  | Asymmetric | Lattice-based and the primary signature algorithm standardised by NIST - [FIPS 204](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf)         |
 | `SLH-DSA` | Asymmetric | Stateless hash-based signature algorithm standardised by NIST - [FIPS 205](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf)                  |
 | `ML-KEM`  | Asymmetric | Lattice-based and the primary key encapsulation mechanism standardised by NIST - [FIPS 203](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.203.pdf) |
@@ -42,14 +40,14 @@ Software Cryptography Provider implements the [Cryptography Provider interfaces]
 
 ## Docker container
 
-Software Cryptography Provider `Connector` is provided as a Docker container. Use the `hub.omnitrustregistry.com/ilm/software-cryptography-provider:tagname` to pull the required image from the repository. It can be configured using the following environment variables:
+Software Cryptography Provider `Connector` is provided as a Docker container. Use the `hub.omnitrustregistry.com/ilm/software-cryptography-provider:tagname` to pull the required image from the repository. The [configuration reference](docs/site/deployment/configuration.md) lists its environment variables.
 
-| Variable                 | Description                                                         | Required                                           | Default value |
-|--------------------------|---------------------------------------------------------------------|----------------------------------------------------|---------------|
-| `JDBC_URL`               | JDBC URL for database access                                        | ![](https://img.shields.io/badge/-YES-success.svg) | `N/A`         |
-| `JDBC_USERNAME`          | Username to access the database                                     | ![](https://img.shields.io/badge/-YES-success.svg) | `N/A`         |
-| `JDBC_PASSWORD`          | Password to access the database                                     | ![](https://img.shields.io/badge/-YES-success.svg) | `N/A`         |
-| `DB_SCHEMA`              | Database schema to use                                              | ![](https://img.shields.io/badge/-NO-red.svg)      | `softcp`      |
-| `PORT`                   | Port where the service is exposed                                   | ![](https://img.shields.io/badge/-NO-red.svg)      | `8080`        |
-| `TOKEN_DELETE_ON_REMOVE` | If the token should be deleted or kept in the database when removed | ![](https://img.shields.io/badge/-NO-red.svg)      | `false`       |
-| `JAVA_OPTS`              | Customize Java system properties for running application            | ![](https://img.shields.io/badge/-NO-red.svg)      | `N/A`         |
+## Documentation and deployment
+
+| Path | Contents |
+|---|---|
+| [`docs/site`](docs/site/overview.md) | User documentation: overview, deployment, integration guide, operation and troubleshooting |
+| [`docs/postman`](docs/postman/README.md) | Postman collection to try the API of a locally running connector |
+| [`deploy/charts/software-cryptography-provider`](deploy/charts/software-cryptography-provider/README.md) | Helm chart |
+| [`deploy/operator`](deploy/operator/README.md) | `Connector` resource for the ILM operator |
+| [`connector.yaml`](connector.yaml) | Connector descriptor |
