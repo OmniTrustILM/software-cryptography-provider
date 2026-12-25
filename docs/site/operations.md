@@ -18,7 +18,9 @@ With the activation code, the keys in a keystore can be recovered even if the en
 
 To create a key, the connector reads and rewrites the whole keystore of the token. Each key therefore makes the next one slower to create. SLH-DSA keys slow it down the most. After a few dozen keys, creating one can take longer than ILM Core waits (35 seconds by default). The platform then reports an error, although the connector has stored the key.
 
-Create several tokens instead of one large one. Signing with existing keys is not affected.
+A large token can also delay signing and other operations with existing keys. The connector opens the whole keystore for the first operation and then keeps the keys in memory for 60 seconds. Operations in that time are not affected by the size of the token. The next operation after it, or after a change of the keys in the token, opens the keystore again.
+
+Create several tokens instead of one large one.
 
 ## Run several replicas
 
