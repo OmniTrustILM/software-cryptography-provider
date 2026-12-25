@@ -84,6 +84,13 @@ Return the image pull secret names
 {{- end -}}
 
 {{/*
+Return the image pull secret names of the curl image
+*/}}
+{{- define "software-cryptography-provider.curl.imagePullSecrets" -}}
+{{ include "chart-lib.images.pullSecrets" (dict "images" (list .Values.curl.image) "global" .Values.global) }}
+{{- end -}}
+
+{{/*
 Retun the ephemeral volume configuration
 */}}
 {{- define "software-cryptography-provider.ephemeralVolume" -}}

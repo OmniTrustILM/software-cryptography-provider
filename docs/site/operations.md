@@ -24,7 +24,7 @@ Create several tokens instead of one large one. Signing with existing keys is no
 
 Several replicas can share one database. Set the number of replicas:
 
-- Helm: `global.replicaCount: 2`
+- Helm: `replicaCount: 2`
 - Kubernetes Operator: `spec.replicas: 2`
 
 Replicas do not avoid downtime during an [upgrade](#upgrade). An old and a new version must not use the same database at the same time.

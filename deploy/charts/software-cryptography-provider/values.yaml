@@ -10,7 +10,8 @@ fullnameOverride: ""
 
 # Global parameters that will overwrite local parameters
 global:
-  replicaCount: 1
+  # overrides replicaCount when set
+  replicaCount: ""
   image:
     registry: ""
     repository: ""
