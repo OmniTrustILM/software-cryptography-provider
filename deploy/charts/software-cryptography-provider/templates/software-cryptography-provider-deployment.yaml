@@ -15,9 +15,7 @@ metadata:
   labels:
     {{- include "software-cryptography-provider.labels" . | nindent 4 }}
 spec:
-  {{- if not .Values.autoscaling.enabled }}
   replicas: {{ $replicaCount }}
-  {{- end }}
   # Old and new pods must not serve the same database at once: a release can migrate the stored secrets into a
   # format the previous one cannot read. Recreate starts the new pods only after the old ones have ended.
   strategy:

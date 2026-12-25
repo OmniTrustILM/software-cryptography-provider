@@ -29,6 +29,8 @@ Several replicas can share one database. Set the number of replicas:
 - Helm: `replicaCount: 2`
 - Kubernetes Operator: `spec.replicas: 2`
 
+The chart does not support autoscaling. From version 1.6.0 it ignores the `autoscaling` values and always sets the number of replicas, so remove an autoscaler of your own.
+
 Replicas do not avoid downtime during an [upgrade](#upgrade). An old and a new version must not use the same database at the same time.
 
 ## Remove a token
