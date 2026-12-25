@@ -19,14 +19,9 @@ spec:
   replicas: {{ $replicaCount }}
   {{- end }}
   # Old and new pods must not serve the same database at once: a release can migrate the stored secrets into a
-  # format the previous one cannot read. The old pods are taken down before any new one is created.
-  # Not Recreate: Helm 4's server-side apply cannot remove the rollingUpdate block Kubernetes defaulted on
-  # deployments created without a strategy, and the API server refuses Recreate while it is there.
+  # format the previous one cannot read. Recreate starts the new pods only after the old ones have ended.
   strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 0
-      maxUnavailable: 100%
+    type: Recreate
   selector:
     matchLabels:
       {{- include "software-cryptography-provider.selectorLabels" . | nindent 6 }}
@@ -66,15 +61,15 @@ spec:
               value: {{ .Values.service.port | quote }}
             {{- if $httpProxy }}
             - name: HTTP_PROXY
-              value: {{ $httpProxy }}
+              value: {{ $httpProxy | quote }}
             {{- end }}
             {{- if $httpsProxy }}
             - name: HTTPS_PROXY
-              value: {{ $httpsProxy }}
+              value: {{ $httpsProxy | quote }}
             {{- end }}
             {{- if $noProxy }}
             - name: NO_PROXY
-              value: {{ $noProxy }}
+              value: {{ $noProxy | quote }}
             {{- end }}
             - name: LOGGING_LEVEL_COM_OTILM
               value: {{ .Values.logging.level | quote }}

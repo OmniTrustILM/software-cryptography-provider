@@ -49,15 +49,7 @@ An upgrade interrupts the service for a short time, because the old pods stop be
 1. Back up the database.
 2. Install the new version:
    - With the Kubernetes Operator, change `spec.image.tag` and apply the resource.
-   - With Helm, stop the connector first:
-
-     ```bash
-     kubectl -n ilm scale deployment software-cryptography-provider-deployment --replicas=0
-     kubectl -n ilm wait pod --for=delete --timeout=120s \
-       -l app.kubernetes.io/name=software-cryptography-provider
-     ```
-
-     Then install the new version with the values of your installation. This also starts the connector again:
+   - With Helm, use the values of your installation:
 
      ```bash
      helm upgrade software-cryptography-provider \
@@ -70,6 +62,15 @@ An upgrade interrupts the service for a short time, because the old pods stop be
 The connector updates its tables when it starts. Keep the encryption key as it is.
 
 A database that a newer version has updated cannot always be used by an older one. To go back, restore the backup. In particular, versions before 1.4.0 cannot read activation codes that version 1.4.0 or later has written.
+
+### Upgrade from a chart older than 1.4.0
+
+Helm 4 can stop with the message `spec.strategy.rollingUpdate: Forbidden`. The old version then keeps running. Change the strategy of the deployment once, and repeat the upgrade:
+
+```bash
+kubectl -n ilm patch deployment software-cryptography-provider-deployment --type=json \
+  -p '[{"op":"replace","path":"/spec/strategy","value":{"type":"Recreate"}}]'
+```
 
 ## Monitor the connector
 
