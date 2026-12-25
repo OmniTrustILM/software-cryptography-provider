@@ -70,7 +70,10 @@ mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:5.8.0.7211:sonar 
 | `logging/` | The fields a log line carries, and what is taken out of them |
 | `api/CorrelationFilter` | Gives every request an identifier, for the logs and for the response |
 | `src/main/java/db/migration/` | Java Flyway migrations |
+| `connector.yaml` | The connector descriptor. A new or changed environment variable is declared here and in `docs/site/deployment/configuration.md` |
+| `docs/site/` | Pages of the documentation site, written for the people who deploy and use the connector |
 | `docs/postman/` | Manual test collection for the v2 surface, with a local environment |
+| `deploy/charts/`, `deploy/operator/` | The Helm chart and the operator manifest, with the same defaults |
 
 Java packages are `com.otilm.cp.soft.*`; the migrations stay in `db.migration`, which Flyway
 resolves by name.

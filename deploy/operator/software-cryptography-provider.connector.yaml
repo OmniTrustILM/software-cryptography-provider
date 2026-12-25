@@ -1,0 +1,98 @@
+# software-cryptography-provider -- ILM operator Connector CR.
+#
+# From this object the ILM operator renders a Deployment, a Service, a
+# ServiceAccount and a NetworkPolicy, and registers the v2 interfaces of the
+# connector with ILM Core. The README next to this file lists the
+# prerequisites and explains every <PLACEHOLDER>.
+apiVersion: otilm.com/v1alpha1
+kind: Connector
+metadata:
+  name: software-cryptography-provider
+  namespace: <NAMESPACE>              # e.g. ilm
+  labels:
+    app.kubernetes.io/part-of: ilm-platform
+spec:
+  replicas: 1
+
+  image:
+    # Public repository: no pull secret needed.
+    repository: hub.omnitrustregistry.com/ilm/software-cryptography-provider
+    tag: "<IMAGE_TAG>"                 # a released version
+    pullPolicy: IfNotPresent
+
+  # Old and new pods must not serve the same database at once: a release can migrate
+  # the stored secrets into a format the previous one cannot read.
+  strategy:
+    type: Recreate
+
+  service:
+    port: 8080                         # must equal PORT below
+    type: ClusterIP
+
+  # As in the Helm chart: the image runs as non-root uid/gid 10001 on a
+  # read-only root filesystem.
+  securityContext:
+    runAsNonRoot: true
+    readOnlyRootFilesystem: true
+
+  resources: {}
+    # Suggested requests; limits are a conscious choice for the user.
+    # requests:
+    #   cpu: 100m
+    #   memory: 450M
+
+  # Scratch space for the read-only root filesystem, as in the Helm chart.
+  volumes:
+    - name: tmp
+      mountPath: /tmp
+      emptyDir:
+        medium: Memory
+        sizeLimit: 1Mi
+
+  # The defaults below are the Helm chart's.
+  env:
+    - name: JDBC_URL
+      value: "<JDBC_URL>"              # e.g. jdbc:postgresql://postgres.ilm.svc:5432/softcp?characterEncoding=UTF-8
+    - name: DB_SCHEMA
+      value: "softcp"                  # created and migrated by the connector
+    - name: PORT
+      value: "8080"                    # must equal spec.service.port above
+    - name: LOGGING_LEVEL_COM_OTILM
+      value: "INFO"
+    - name: TOKEN_DELETE_ON_REMOVE
+      value: "false"
+    - name: JAVA_OPTS
+      value: ""
+
+  # Create this Secret before the first start. Never change encryption_key afterwards:
+  # the activation codes stored under one key cannot be read with another.
+  secretRefs:
+    - name: software-cryptography-provider-credentials
+      type: env
+      keys:
+        - secretKey: username
+          envVar: JDBC_USERNAME
+        - secretKey: password
+          envVar: JDBC_PASSWORD
+        - secretKey: encryption_key
+          envVar: ENCRYPTION_KEY
+
+  probes:
+    liveness:
+      path: /v2/health/liveness
+    readiness:
+      path: /v2/health/readiness
+    startup:
+      path: /v2/health/liveness
+      failureThreshold: 45
+
+  metrics:
+    enabled: true
+    path: /v1/metrics
+
+  # Remove this block to deploy only, and register the connector by hand.
+  registration:
+    name: "Software-Cryptography-Provider-v2"
+    # The base API URL of the platform, with /api at the end.
+    platformUrl: "<ILM_CORE_API_URL>"  # e.g. http://core.ilm.svc.cluster.local:8080/api
+    authType: none
