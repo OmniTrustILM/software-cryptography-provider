@@ -22,7 +22,6 @@ jobs:
           # default. The Sonar workflow analyses the head, so building anything else would
           # hand it coverage and class files describing a tree it never looks at.
           ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0  # Shallow clones should be disabled for a better relevancy of analysis
           persist-credentials: false
       - name: Set up JDK 21
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
@@ -38,21 +37,13 @@ jobs:
       - name: Build
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: mvn -B -U verify -DforkCount=3 -DreuseForks=true
-
-      # Only build outputs are handed to the Sonar workflow. The PR context it needs comes
-      # from the workflow_run event and the API, both of which the base repository controls,
-      # so nothing an untrusted head can write reaches the privileged job as configuration.
-      - name: Upload Compiled Classes
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        run: mvn -B -U verify dependency:copy-dependencies -DincludeScope=test -DforkCount=3 -DreuseForks=true
+      - name: Hand over the analysis inputs
+        uses: OmniTrustILM/.github/.github/actions/sonar-inputs@main
         with:
-          name: compiled-classes
-          path: target/classes
-          if-no-files-found: error
-
-      - name: Upload Coverage Reports
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-reports
-          path: target/site/jacoco/jacoco.xml
-          if-no-files-found: error
+          paths: |
+            target/classes
+            target/test-classes
+            target/dependency/*.jar
+            target/surefire-reports/*.xml
+            target/site/jacoco/jacoco.xml

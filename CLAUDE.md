@@ -52,8 +52,8 @@ mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:5.8.0.7211:sonar 
 - Every third-party GitHub Action is pinned to a full commit SHA with a trailing version
   comment, for example
   `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`. Reusable workflows
-  from `OmniTrustILM/.github` are referenced by `@main` on purpose: that is how org-wide
-  updates propagate.
+  and the `sonar-inputs` action from `OmniTrustILM/.github` are referenced by `@main` on
+  purpose: that is how org-wide updates propagate.
 
 ## Layout
 
@@ -355,8 +355,9 @@ work must leave all of these alone.
 publishes to Flyway, which every deployed database holds and which must never move, and the
 checksum of the source as it stands, which `DatabaseMigrationTest` asserts. Editing a shipped
 migration means recording the new source checksum and leaving the published one alone.
-`sonar.issue.ignore.multicriteria` in `pom.xml` exempts shipped migrations from Java rules,
-listed by name so an unreleased one is still analysed.
+`sonar.issue.ignore.multicriteria` exempts shipped migrations from Java rules, listed by name so
+an unreleased one is still analysed. The list is in `sonar-project.properties` for SonarCloud and
+in `pom.xml` for a local scan; keep both the same.
 
 **The image trims the JRE with jlink.** `jdeps` derives the module list from bytecode
 references, so a module reached only through `ServiceLoader` has to be named in
