@@ -61,8 +61,6 @@ An upgrade interrupts the service for a short time, because the old pods stop be
        --version <VERSION> --namespace ilm --values values.yaml --wait
      ```
 
-     From a version before 1.6.0, do not use `--reuse-values`: the old and the new version would run at the same time.
-
 3. Check the [health of the connector](#monitor-the-connector).
 
 The connector updates its tables when it starts. Keep the encryption key as it is.

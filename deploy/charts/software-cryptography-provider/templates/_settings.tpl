@@ -21,6 +21,8 @@ env:
     value: {{ .Values.tokenDelete | quote }}
 {{- /* values.yaml has the keys of the older charts, so a key that is missing was set to null by the user */}}
 legacyValues: true
+{{- /* also in values.yaml, whose new defaults an upgrade with --reuse-values does not read */}}
+strategy: {type: Recreate}
 proxy: true
 database: {env: jdbc}
 {{- if or .Values.existingSecret .Values.encryptionKey }}

@@ -121,7 +121,7 @@ In the platform, add a connector:
 
 ### With the chart
 
-The chart can send the registration after each installation and upgrade, unless the number of replicas is 0. Add it to `values.yaml`:
+The chart can send the registration with each installation and upgrade, unless the number of replicas is 0. Add it to `values.yaml`:
 
 ```yaml
 registration:
@@ -134,13 +134,14 @@ registration:
 `platformUrl` is the address of ILM Core with `/api` at the end. If the Kubernetes Operator installed the platform, use the service `core` instead of `core-service`.
 
 1. Run the command of step 3 again, with `helm upgrade` instead of `helm install`.
-2. Check the result. A failed registration does not make the upgrade fail, but Helm waits up to three minutes while the chart tries again:
+2. Check the result. A failed registration does not make the upgrade fail, and Helm does not wait for it. A job tries for up to four minutes and writes the result to its log, which is empty until then:
 
    ```bash
-   kubectl -n ilm logs job/software-cryptography-provider-register
+   kubectl -n ilm logs --follow --tail=-1 \
+     -l app.kubernetes.io/component=registration,otilm.com/connector=software-cryptography-provider
    ```
 
-   The log is available for one hour. It says `Registered` or `Not registered`, with the reason below. `Already registered` means that the platform already has a connector with this name, or with this URL and version.
+   The log is available until the next upgrade. It says `Registered` or `Not registered`, with the reason below. `Already registered` means that the platform already has a connector with this name, or with this URL and version.
 3. In the platform, open **Connectors** and approve the new connector.
 
 A later change of the name or of the URL does not change a connector that is already registered.
