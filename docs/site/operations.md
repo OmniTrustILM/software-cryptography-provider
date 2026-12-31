@@ -29,7 +29,7 @@ Several replicas can share one database. Set the number of replicas:
 - Helm: `replicaCount: 2`
 - Kubernetes Operator: `spec.replicas: 2`
 
-The chart does not support autoscaling. From version 1.6.0 it ignores the `autoscaling` values and always sets the number of replicas, so remove an autoscaler of your own.
+The chart does not support autoscaling. Remove the `autoscaling` values: with `autoscaling.enabled: true`, the chart does not set the number of replicas, and `replicaCount` has no effect. Without it, the chart always sets the number, so also remove an autoscaler of your own.
 
 Replicas do not avoid downtime during an [upgrade](#upgrade). An old and a new version must not use the same database at the same time.
 
@@ -60,6 +60,8 @@ An upgrade interrupts the service for a short time, because the old pods stop be
        oci://hub.omnitrustregistry.com/ilm-helm/software-cryptography-provider \
        --version <VERSION> --namespace ilm --values values.yaml --wait
      ```
+
+     From a version before 1.6.0, do not use `--reuse-values`: the old and the new version would run at the same time.
 
 3. Check the [health of the connector](#monitor-the-connector).
 

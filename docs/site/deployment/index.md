@@ -54,8 +54,8 @@ The encryption key protects the activation codes of your tokens in the database:
 | | [Helm](helm.md) | [Kubernetes Operator](operator.md) |
 |---|---|---|
 | You write | A values file | A `Connector` resource |
-| Registration in the platform | By hand | Automatic |
-| Network access | You restrict it with a NetworkPolicy | The operator creates a NetworkPolicy |
+| Registration in the platform | By hand, or automatic if you set it | Automatic |
+| Network access | You switch on a NetworkPolicy in the values | The operator creates a NetworkPolicy |
 | Requires | Helm 3.8 or later | Kubernetes Operator 1.1.0 or later |
 
 ### As part of the platform chart
@@ -63,15 +63,29 @@ The encryption key protects the activation codes of your tokens in the database:
 If you installed the platform with its Helm chart, you can deploy the connector with it. It then uses the database of the platform, and is registered and upgraded together with the platform:
 
 1. [Create the Secret](#2-create-the-secret) as above, with the user and the password of the platform database.
-2. Add this to the values of the platform, and upgrade it:
+2. Add this to the values of the platform, with the name of your platform release:
 
    ```yaml
    softwareCryptographyProvider:
      enabled: true
      existingSecret: software-cryptography-provider-credentials
+     networkPolicy:
+       enabled: true
+       ingress:
+         - podSelector:
+             matchLabels:
+               app.kubernetes.io/name: platform-core
+         - podSelector:
+             matchLabels:
+               batch.kubernetes.io/job-name: <PLATFORM_RELEASE>-register-connectors-job
+         - podSelector:
+             matchLabels:
+               app.kubernetes.io/component: test-connection
    ```
 
-3. [Restrict the network access](helm.md#2-restrict-network-access). Also admit the job that registers the connectors: its pod has the label `app.kubernetes.io/instance` with the name of the platform release.
+   The policy [restricts the network access](helm.md#2-restrict-network-access) to ILM Core, to the job that registers the connectors, and to the pod that `helm test` starts. It needs version 2.22.0 or later of the platform chart. Older versions ignore `networkPolicy`.
+
+3. Upgrade the platform.
 
 If the connector already runs without this Secret, [keep its encryption key](configuration.md#database-credentials-in-the-chart-values).
 
