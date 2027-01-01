@@ -134,7 +134,7 @@ registration:
 `platformUrl` is the address of ILM Core with `/api` at the end. If the Kubernetes Operator installed the platform, use the service `core` instead of `core-service`.
 
 1. Run the command of step 3 again, with `helm upgrade` instead of `helm install`.
-2. Check the result. A failed registration does not make the upgrade fail, and Helm does not wait for it. A job tries for up to four minutes and writes the result to its log, which is empty until then:
+2. Check the result. A failed registration does not make the upgrade fail, and Helm waits for it only with `--wait-for-jobs`. A job tries for up to four minutes and writes each result to its log:
 
    ```bash
    kubectl -n ilm logs --follow --tail=-1 \
