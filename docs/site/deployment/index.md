@@ -63,7 +63,7 @@ The encryption key protects the activation codes of your tokens in the database:
 If you installed the platform with its Helm chart, you can deploy the connector with it. It then uses the database of the platform, and is registered and upgraded together with the platform:
 
 1. [Create the Secret](#2-create-the-secret) as above, with the user and the password of the platform database.
-2. Add this to the values of the platform, with the name of your platform release:
+2. Add this to the values of the platform:
 
    ```yaml
    softwareCryptographyProvider:
@@ -77,13 +77,10 @@ If you installed the platform with its Helm chart, you can deploy the connector 
                app.kubernetes.io/name: platform-core
          - podSelector:
              matchLabels:
-               batch.kubernetes.io/job-name: <PLATFORM_RELEASE>-register-connectors-job
-         - podSelector:
-             matchLabels:
                app.kubernetes.io/component: test-connection
    ```
 
-   The policy [restricts the network access](helm.md#2-restrict-network-access) to ILM Core, to the job that registers the connectors, and to the pod that `helm test` starts. It needs version 2.22.0 or later of the platform chart. Older versions ignore `networkPolicy`.
+   The policy [restricts the network access](helm.md#2-restrict-network-access): it admits ILM Core and every pod in the namespace with the label `app.kubernetes.io/component: test-connection`, including the test pods of other connectors. It needs version 2.22.0 or later of the platform chart. Older versions ignore `networkPolicy`.
 
 3. Upgrade the platform.
 
