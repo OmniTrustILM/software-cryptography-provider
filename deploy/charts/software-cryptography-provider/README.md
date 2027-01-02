@@ -5,9 +5,9 @@
 This repository contains [Helm](https://helm.sh/) charts as part of the ILM platform.
 
 ## Prerequisites
-- Kubernetes 1.19+, or 1.21+ with `podDisruptionBudget.enabled`
+- A Kubernetes version that the Kubernetes project still maintains
 - Helm 3.8.0+
-- PostgreSQL 12+
+- A PostgreSQL version that the PostgreSQL project still supports
 
 ## Using this Chart
 
