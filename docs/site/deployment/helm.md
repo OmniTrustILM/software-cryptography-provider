@@ -134,14 +134,14 @@ registration:
 `platformUrl` is the address of ILM Core with `/api` at the end. If the Kubernetes Operator installed the platform, use the service `core` instead of `core-service`.
 
 1. Run the command of step 3 again, with `helm upgrade` instead of `helm install`.
-2. Check the result. A failed registration does not make the upgrade fail, and Helm waits for it only with `--wait-for-jobs`. A job tries for up to four minutes and writes each result to its log:
+2. Check the result. A failed registration does not make the upgrade fail, and Helm waits for it only with `--wait` and `--wait-for-jobs` together. A job retries for about four minutes and writes each result to its log:
 
    ```bash
    kubectl -n ilm logs --follow --tail=-1 \
      -l app.kubernetes.io/component=registration,otilm.com/connector=software-cryptography-provider
    ```
 
-   The log is available until the next upgrade. It says `Registered` or `Not registered`, with the reason below. `Already registered` means that the platform already has a connector with this name, or with this URL and version.
+   The log is available until the next upgrade. It says `Registered` or `Not registered`, with the reason below. `Name or address already registered` means that the platform already has a connector with this name, or with this URL and version. After `Not registered`, remove the cause and run the upgrade again, or register the connector by hand.
 3. In the platform, open **Connectors** and approve the new connector.
 
 A later change of the name or of the URL does not change a connector that is already registered.

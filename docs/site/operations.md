@@ -29,7 +29,7 @@ Several replicas can share one database. Set the number of replicas:
 - Helm: `replicaCount: 2`
 - Kubernetes Operator: `spec.replicas: 2`
 
-The chart does not support autoscaling. Remove the `autoscaling` values: with `autoscaling.enabled: true`, the chart does not set the number of replicas, and `replicaCount` has no effect. Without it, the chart always sets the number, so also remove an autoscaler of your own.
+The chart creates no autoscaler, so the `autoscaling` limits have no effect. If you run an autoscaler of your own, keep `autoscaling.enabled: true`: the chart then does not set the number of replicas, and `replicaCount` has no effect. Otherwise, remove the `autoscaling` block and set the number with `replicaCount`.
 
 Replicas do not avoid downtime during an [upgrade](#upgrade). An old and a new version must not use the same database at the same time.
 
@@ -53,7 +53,7 @@ An upgrade interrupts the service for a short time, because the old pods stop be
 1. Back up the database.
 2. Install the new version:
    - With the Kubernetes Operator, change `spec.image.tag` and apply the resource.
-   - With Helm, use the values of your installation:
+   - With Helm, use the values of your installation. Remove `image.tag` and `image.digest` from them first if you did not set them on purpose: otherwise the old image stays in use.
 
      ```bash
      helm upgrade software-cryptography-provider \
@@ -66,6 +66,13 @@ An upgrade interrupts the service for a short time, because the old pods stop be
 The connector updates its tables when it starts. Keep the encryption key as it is.
 
 A database that a newer version has updated cannot always be used by an older one. To go back, restore the backup. In particular, versions before 1.4.0 cannot read activation codes that version 1.4.0 or later has written.
+
+### Upgrade to 1.6.0
+
+This applies to the Helm chart only:
+
+- `replicaCount` now takes effect. Before, `global.replicaCount` always replaced it. In the platform chart, it still does.
+- The `autoscaling` limits have no effect, see [Run several replicas](#run-several-replicas).
 
 ### Upgrade from a chart older than 1.4.0
 
